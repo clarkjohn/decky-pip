@@ -4,12 +4,14 @@ import {
     getGamepadNavigationTrees,
 } from "@decky/ui";
 import isEqual from "lodash/isEqual";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useGlobalState } from "./globalState";
 import { intersectRectangles } from "./geometry";
 import { UIComposition, useUIComposition } from "./useUIComposition";
-import { PICTURE_HEIGHT, PICTURE_WIDTH, Position, SCREEN_HEIGHT, SCREEN_WIDTH, ViewMode } from "./util";
+import { PICTURE_WIDTH, Position, SCREEN_HEIGHT, SCREEN_WIDTH, ViewMode } from "./util";
+import { getNextVideo } from "./media";
+import { MEDIA_FILE_EXTENSIONS } from "./source";
 
 interface BrowserProps {
     url: string
@@ -18,9 +20,10 @@ interface BrowserProps {
     y: number
     width: number
     height: number
+    onEnded: () => void
 }
 
-const Browser = ({ url, visible, x, y, width, height }: BrowserProps) => {
+const Browser = ({ url, visible, x, y, width, height, onEnded }: BrowserProps) => {
     useUIComposition(UIComposition.Notification);
 
     const [{ browser, view }] = useState<{ browser: any, view: any }>(() => {
@@ -47,6 +50,21 @@ const Browser = ({ url, visible, x, y, width, height }: BrowserProps) => {
     useEffect(() => {
         browser.SetBounds(x, y, width, height);
     }, [x, y, width, height]);
+
+    useEffect(() => {
+        if (typeof browser.on !== 'function') {
+            return;
+        }
+
+        const handleMessage = (message: string) => {
+            if (message === 'pip-video-ended') {
+                onEnded();
+            }
+        };
+
+        browser.on('message', handleMessage);
+        return () => browser.off?.('message', handleMessage);
+    }, [browser, onEnded]);
 
     useEffect(() => {
         return () => view.Destroy();
@@ -119,10 +137,48 @@ const useDeckComponentBounds = () => {
 
 export const Pip = () => {
     const { nav, qam, virtualKeyboard } = useDeckComponentBounds();
-    const [{ viewMode, position, size, url, visible, ...settings }] = useGlobalState();
+    const [globalState, setGlobalState] = useGlobalState();
+    const {
+        viewMode,
+        position,
+        size,
+        url,
+        visible,
+        aspectRatio,
+        autoPlayNext,
+        sourcePath,
+        ...settings
+    } = globalState;
+    const advancing = useRef(false);
+    const effectiveAspectRatio = Number.isFinite(aspectRatio) && aspectRatio >= 0.25 && aspectRatio <= 4
+        ? aspectRatio
+        : 16 / 9;
 
-    const pictureWidth = PICTURE_WIDTH * size;
-    const pictureHeight = PICTURE_HEIGHT * size;
+    const handleEnded = useCallback(async () => {
+        if (!autoPlayNext || !sourcePath || advancing.current) {
+            return;
+        }
+
+        advancing.current = true;
+        try {
+            const next = await getNextVideo(sourcePath, MEDIA_FILE_EXTENSIONS);
+            if (next) {
+                setGlobalState(state => ({
+                    ...state,
+                    url: next.playerUrl,
+                    sourcePath: next.sourcePath,
+                    aspectRatio: next.aspectRatio
+                }));
+            }
+        } catch (error) {
+            console.error('Could not play the next media file', error);
+        } finally {
+            advancing.current = false;
+        }
+    }, [autoPlayNext, sourcePath, setGlobalState]);
+
+    let pictureWidth = PICTURE_WIDTH * size;
+    let pictureHeight = pictureWidth / effectiveAspectRatio;
 
     const availableBounds = [{
         x: 0,
@@ -174,6 +230,14 @@ export const Pip = () => {
     bounds.width -= margin * 2;
     bounds.height -= margin * 2;
 
+    const pictureScale = Math.min(
+        1,
+        bounds.width / pictureWidth,
+        bounds.height / pictureHeight
+    );
+    pictureWidth *= pictureScale;
+    pictureHeight *= pictureScale;
+
     switch (viewMode) {
         case ViewMode.Expand: {
             // do nothing, screen is calculated initially to fullscreen
@@ -218,6 +282,7 @@ export const Pip = () => {
     return <Browser
         url={url}
         visible={visible}
+        onEnded={handleEnded}
         {...bounds} />;
 }
 

@@ -45,7 +45,8 @@ export const UrlModal = (props: ModalRootProps) => {
             setGlobalState(state => ({
                 ...state,
                 visible: true,
-                url: normalizedSource
+                url: normalizedSource,
+                sourcePath: ''
             }));
         }}
         onCancel={() => {

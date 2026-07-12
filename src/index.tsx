@@ -19,12 +19,24 @@ export default definePlugin(() => {
             margin: 30,
             size: 1,
             url: "https://netflix.com",
-            mediaStorage: MediaStorage.Internal
+            mediaStorage: MediaStorage.Internal,
+            aspectRatio: 16 / 9,
+            autoPlayNext: false,
+            sourcePath: ''
         },
         JSON.parse(localStorage.getItem('pip') ?? '{}')));
 
-    state.watch(({ position, margin, size, url, mediaStorage }) =>
-        localStorage.setItem('pip', JSON.stringify({ position, margin, size, url, mediaStorage })));
+    state.watch(({ position, margin, size, url, mediaStorage, aspectRatio, autoPlayNext, sourcePath }) =>
+        localStorage.setItem('pip', JSON.stringify({
+            position,
+            margin,
+            size,
+            url,
+            mediaStorage,
+            aspectRatio,
+            autoPlayNext,
+            sourcePath
+        })));
 
     routerHook.addGlobalComponent("PictureInPicture", () => {
         return <GlobalContext.Provider value={state}>

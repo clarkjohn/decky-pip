@@ -15,9 +15,10 @@ import { MediaStorage, Position, ViewMode } from "./util";
 import { useGlobalState } from "./globalState";
 import { UrlModalWithState } from "./urlModal";
 import { MEDIA_FILE_EXTENSIONS, normalizeSource } from "./source";
+import { prepareVideo } from "./media";
 
 export const Settings = () => {
-    const [{ viewMode, position, margin, url, size, mediaStorage }, setGlobalState, stateContext] = useGlobalState();
+    const [{ viewMode, position, margin, url, size, mediaStorage, autoPlayNext }, setGlobalState, stateContext] = useGlobalState();
 
     useEffect(() => {
         setGlobalState(state => ({
@@ -59,10 +60,23 @@ export const Settings = () => {
                 false,
                 false
             );
+            const sourcePath = selected.realpath || selected.path;
+            let aspectRatio = 16 / 9;
+            let playerUrl = normalizeSource(sourcePath);
+
+            try {
+                const prepared = await prepareVideo(sourcePath);
+                aspectRatio = prepared.aspectRatio;
+                playerUrl = prepared.playerUrl;
+            } catch (error) {
+                console.warn('Could not detect video aspect ratio; using 16:9', error);
+            }
 
             setGlobalState(state => ({
                 ...state,
-                url: normalizeSource(selected.realpath || selected.path),
+                url: playerUrl,
+                sourcePath,
+                aspectRatio,
                 visible: true,
                 viewMode: ViewMode.Picture
             }));
@@ -123,6 +137,15 @@ export const Settings = () => {
                             Browse files
                         </div>
                     </ButtonItem>
+                </PanelSectionRow>
+                <PanelSectionRow>
+                    <ToggleField
+                        label='Auto-play next file'
+                        checked={autoPlayNext}
+                        onChange={autoPlayNext => setGlobalState(state => ({
+                            ...state,
+                            autoPlayNext
+                        }))} />
                 </PanelSectionRow>
                 <PanelSectionRow>
                     <ButtonItem

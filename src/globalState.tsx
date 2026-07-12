@@ -12,6 +12,9 @@ export interface State {
     size: number
     url: string
     mediaStorage: MediaStorage
+    aspectRatio: number
+    autoPlayNext: boolean
+    sourcePath: string
 }
 
 export const GlobalContext = createContext(new StateManager<State>({} as State));
