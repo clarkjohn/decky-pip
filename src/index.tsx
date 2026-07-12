@@ -6,7 +6,7 @@ import { definePlugin, routerHook, } from "@decky/api";
 
 import { PipOuter } from "./pip";
 import { Settings } from "./settings";
-import { Position, ViewMode } from "./util";
+import { MediaStorage, Position, ViewMode } from "./util";
 import { State, GlobalContext } from "./globalState";
 
 export default definePlugin(() => {
@@ -18,12 +18,13 @@ export default definePlugin(() => {
             position: Position.TopRight,
             margin: 30,
             size: 1,
-            url: "https://netflix.com"
+            url: "https://netflix.com",
+            mediaStorage: MediaStorage.Internal
         },
         JSON.parse(localStorage.getItem('pip') ?? '{}')));
 
-    state.watch(({ position, margin, size, url }) =>
-        localStorage.setItem('pip', JSON.stringify({ position, margin, size, url })));
+    state.watch(({ position, margin, size, url, mediaStorage }) =>
+        localStorage.setItem('pip', JSON.stringify({ position, margin, size, url, mediaStorage })));
 
     routerHook.addGlobalComponent("PictureInPicture", () => {
         return <GlobalContext.Provider value={state}>

@@ -1,7 +1,7 @@
 import { StateManager } from 'cotton-box';
 import { useContext, createContext } from 'react';
 
-import { Position, ViewMode } from './util';
+import { MediaStorage, Position, ViewMode } from './util';
 import { useStateValue } from 'cotton-box-react';
 
 export interface State {
@@ -11,6 +11,7 @@ export interface State {
     margin: number
     size: number
     url: string
+    mediaStorage: MediaStorage
 }
 
 export const GlobalContext = createContext(new StateManager<State>({} as State));

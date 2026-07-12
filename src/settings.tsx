@@ -7,15 +7,17 @@ import {
     ButtonItem,
     ToggleField
 } from "@decky/ui";
+import { FileSelectionType, openFilePicker, toaster } from "@decky/api";
 import { useEffect } from "react";
-import { FaEdit } from "react-icons/fa";
+import { FaEdit, FaFolderOpen } from "react-icons/fa";
 
-import { Position, ViewMode } from "./util";
+import { MediaStorage, Position, ViewMode } from "./util";
 import { useGlobalState } from "./globalState";
 import { UrlModalWithState } from "./urlModal";
+import { MEDIA_FILE_EXTENSIONS, normalizeSource } from "./source";
 
 export const Settings = () => {
-    const [{ viewMode, position, margin, url, size }, setGlobalState, stateContext] = useGlobalState();
+    const [{ viewMode, position, margin, url, size, mediaStorage }, setGlobalState, stateContext] = useGlobalState();
 
     useEffect(() => {
         setGlobalState(state => ({
@@ -38,6 +40,49 @@ export const Settings = () => {
         { label: 'Left', data: Position.Left },
     ];
 
+    const browseMedia = async () => {
+        setGlobalState(state => ({
+            ...state,
+            visible: false
+        }));
+
+        try {
+            const selected = await openFilePicker(
+                FileSelectionType.FILE,
+                mediaStorage == MediaStorage.SdCard
+                    ? '/run/media/deck'
+                    : '/home/deck/Videos',
+                true,
+                true,
+                undefined,
+                MEDIA_FILE_EXTENSIONS,
+                false,
+                false
+            );
+
+            setGlobalState(state => ({
+                ...state,
+                url: normalizeSource(selected.realpath || selected.path),
+                visible: true,
+                viewMode: ViewMode.Picture
+            }));
+        } catch (error) {
+            if (error !== 'User canceled') {
+                console.error('Failed to select media file', error);
+                toaster.toast({
+                    title: 'Picture in Picture',
+                    body: 'Could not open the selected media file.',
+                    critical: true
+                });
+            }
+        } finally {
+            setGlobalState(state => ({
+                ...state,
+                visible: true
+            }));
+        }
+    };
+
     return <>
         <PanelSection>
             {viewMode == ViewMode.Closed && <>
@@ -55,8 +100,33 @@ export const Settings = () => {
             </>}
             {viewMode != ViewMode.Closed && <>
                 <PanelSectionRow>
+                    <ToggleField
+                        label='SD card'
+                        checked={mediaStorage == MediaStorage.SdCard}
+                        onChange={checked => setGlobalState(state => ({
+                            ...state,
+                            mediaStorage: checked
+                                ? MediaStorage.SdCard
+                                : MediaStorage.Internal
+                        }))} />
+                </PanelSectionRow>
+                <PanelSectionRow>
                     <ButtonItem
-                        label='Address'
+                        label={mediaStorage == MediaStorage.SdCard
+                            ? 'SD card media'
+                            : 'Internal media'}
+                        layout="below"
+                        onClick={browseMedia}>
+                        <div style={{ display: 'flex', alignItems: 'center' }}>
+                            <FaFolderOpen />
+                            &nbsp;&nbsp;
+                            Browse files
+                        </div>
+                    </ButtonItem>
+                </PanelSectionRow>
+                <PanelSectionRow>
+                    <ButtonItem
+                        label='Media or website'
                         layout="below"
                         onClick={() => showModal(<UrlModalWithState value={stateContext} />)}>
                         <div style={{ display: 'flex' }}>

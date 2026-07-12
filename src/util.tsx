@@ -10,6 +10,11 @@ export enum ViewMode {
     Closed = 3
 }
 
+export enum MediaStorage {
+    Internal,
+    SdCard
+}
+
 export enum Position {
     Top,
     TopRight,
